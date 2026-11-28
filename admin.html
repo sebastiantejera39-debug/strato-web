@@ -441,6 +441,16 @@
   .pago-err { font-size: 12px; color: #8A2A1F; font-weight: 600; }
   .pago-err:empty { display: none; }
   .pago-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* Pago / Impago de cada gasto (columna `gastos.pagado`) */
+  .gasto-pago-opts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 6px; padding: 0; border: 0; min-width: 0; }
+  .gasto-pago-opts legend { padding: 0; margin: 0 0 6px; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .gasto-pago-opts .pago-opt { font-size: 14px; }
+  .gasto-pago-opts[hidden], #gasto-pago-hint[hidden] { display: none; }
+  .gasto-pago-opts + .field-hint { margin-top: 0; }
+  table.nt.sin-col-pago .col-pago { display: none; }
+  .gasto-chip-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .gastos-toolbar { margin-bottom: 8px; }
+  .gastos-toolbar[hidden] { display: none; }
   /* Encabezados que ordenan la lista (flechitas como en un Excel) */
   th.th-sortable { padding: 0; }
   .th-sort { display: inline-flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; margin: 0; background: transparent; border: 0; border-radius: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
@@ -1158,6 +1168,12 @@
               <input type="text" id="gasto-nota">
             </div>
           </div>
+          <fieldset class="gasto-pago-opts" id="gasto-pago-wrap">
+            <legend>¿Ya lo pagaste?</legend>
+            <label class="pago-opt"><input type="radio" name="gasto-pago" id="gasto-pago-si" value="pago" checked> Pago</label>
+            <label class="pago-opt"><input type="radio" name="gasto-pago" id="gasto-pago-no" value="impago"> Impago</label>
+          </fieldset>
+          <p class="field-hint" id="gasto-pago-hint">Pago: ya sale de la caja. Impago: queda anotado pero no resta del saldo de caja hasta que lo marques como pago.</p>
           <div class="venta-actions">
             <button type="submit" class="btn" id="gasto-submit">Registrar gasto</button>
             <button type="button" class="btn-secondary" id="gasto-cancelar" hidden>Cancelar edición</button>
@@ -1171,11 +1187,19 @@
       <div class="card">
         <h2>Gastos registrados</h2>
         <div class="inline-msg" id="gastos-msg" role="status" hidden></div>
+        <div class="inline-msg err" id="gastos-sql" role="status" hidden>Para usar el botón <strong>Pago / Impago</strong> falta correr <strong>supabase/migracion_gastos_pagado.sql</strong> en Supabase. Mientras tanto todos los gastos cuentan como pagos (restan de la caja).</div>
         <div id="gastos-fecha"></div>
+        <div class="toolbar gastos-toolbar" id="gastos-toolbar" hidden>
+          <select id="gastos-filtro-pago" aria-label="Filtrar gastos por pago" style="width:auto;margin-bottom:0;">
+            <option value="todos">Pagos e impagos</option>
+            <option value="impagos">Solo impagos</option>
+            <option value="pagos">Solo pagos</option>
+          </select>
+        </div>
         <p class="pedidos-count" id="gastos-count"></p>
         <div class="table-wrap">
-          <table class="nt">
-            <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Monto</th><th>Nota</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+          <table class="nt" id="gastos-tabla">
+            <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Monto</th><th class="col-pago">Pago</th><th>Nota</th><th><span class="sr-only">Acciones</span></th></tr></thead>
             <tbody id="gastos-tbody"></tbody>
             <tfoot id="gastos-tfoot"></tfoot>
           </table>

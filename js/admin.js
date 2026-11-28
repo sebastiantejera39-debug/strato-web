@@ -388,6 +388,12 @@
   let colSena = null; // lo mismo, para la columna `sena`
   const SQL_PAGO = "supabase/migracion_pago_plazo_valorhora.sql";
   const SQL_SENA = "supabase/migracion_sena.sql";
+  /* Pago / impago de cada gasto (columna `gastos.pagado`: supabase/migracion_gastos_pagado.sql). Un gasto cuenta como pago
+     salvo que diga expresamente lo contrario: si la columna todavía no existe en la base, todo resta de la caja (igual que
+     antes). Solo los gastos pagos restan del saldo de caja; los impagos se anotan y se ven aparte como "por pagar". */
+  const esGastoPagado = (g) => !g || g.pagado !== false;
+  let colGastoPagado = null; // null = todavía no se sabe; true / false = la columna existe / no existe en la base
+  const SQL_GASTO_PAGO = "supabase/migracion_gastos_pagado.sql";
   const VALOR_HORA_DEFECTO = 90; // $U por hora de máquina en uso, si la máquina todavía no tiene uno propio
   const PLAZO_PRONTO = 3; // "vence pronto": hoy y los 3 días siguientes
   const PLAZO_FILTROS = ["todos", "pronto", "vencidos", "con", "sin"];
@@ -439,6 +445,7 @@
       return false;
     }
     gastosAll = (r.data || []).map((g) => { g._f = String(g.fecha || "").slice(0, 10); return g; });
+    if (gastosAll.length) colGastoPagado = "pagado" in gastosAll[0];
     gastosEstado = { ok: true, error: "", truncado: r.truncado, intento: true, hayDatos: true };
     return true;
   }
@@ -1038,8 +1045,12 @@
     const inversion = gastosPeriodo.filter(esInversion); // aparte: no cuenta en caja ni en ganancia
     const gastos = gastosPeriodo.filter((g) => !esInversion(g));
     const totalInversion = suma(inversion, (g) => g.monto);
+    // Gastos: el total es todo lo gastado (pago o no); a la caja solo le resta lo que ya se pagó. Lo impago queda "por pagar".
+    const impagos = gastos.filter((g) => !esGastoPagado(g));
     const totalGastos = suma(gastos, (g) => g.monto);
-    const saldo = cobrado - totalGastos;
+    const totalImpago = suma(impagos, (g) => g.monto);
+    const totalPagado = suma(gastos.filter(esGastoPagado), (g) => g.monto);
+    const saldo = cobrado - totalPagado;
 
     // Ganancia neta = ingresos − costo de las piezas vendidas − otros gastos. El filamento y la luz ya van
     // dentro del costo de las piezas, así que esos dos gastos no se restan de nuevo.
@@ -1067,6 +1078,9 @@
       inversion: inversion,
       totalInversion: totalInversion,
       totalGastos: totalGastos,
+      nImpagos: impagos.length,
+      totalImpago: totalImpago,
+      totalPagado: totalPagado,
       saldo: saldo,
       ticket: ok.length ? ingresos / ok.length : 0,
       margen: cobrado > 0 ? (saldo / cobrado) * 100 : 0,
@@ -1325,7 +1339,10 @@
         ])
       : kpiHtml("Ingresos", guion, "", ["Sin datos"]);
     const kGas = hayG
-      ? kpiHtml("Gastos", fmtMoney(cur.totalGastos), "", [prev ? deltaPct(cur.totalGastos, prev.totalGastos, true) : "Todo el historial"])
+      ? kpiHtml("Gastos", fmtMoney(cur.totalGastos), "", [
+          prev ? deltaPct(cur.totalGastos, prev.totalGastos, true) : "Todo el historial",
+          cur.nImpagos > 0 ? "Pagados: " + fmtMoney(cur.totalPagado) + " · Impagos: " + fmtMoney(cur.totalImpago) + " (" + cur.nImpagos + ")" : "",
+        ])
       : kpiHtml("Gastos", guion, "", ["Sin datos"]);
     let kSal;
     if (hayP && hayG) {
@@ -1336,6 +1353,7 @@
           : cur.ingresos > 0 ? "Todavía no cobraste nada en el período" : "Sin ingresos en el período",
         cur.nPorCobrar > 0 ? "Por cobrar: " + fmtMoney(cur.porCobrar) + " (" + cur.nPorCobrar + (cur.nPorCobrar === 1 ? " pedido" : " pedidos") + " con saldo pendiente)" : "",
         cur.nSenados > 0 ? "Incluye señas por " + fmtMoney(cur.totalSenas) + " (" + cur.nSenados + (cur.nSenados === 1 ? " pedido señado" : " pedidos señados") + ")" : "",
+        cur.nImpagos > 0 ? "Por pagar: " + fmtMoney(cur.totalImpago) + " (" + cur.nImpagos + (cur.nImpagos === 1 ? " gasto impago" : " gastos impagos") + ", todavía no restan de la caja)" : "",
       ]);
     } else {
       kSal = kpiHtml("Saldo de caja", guion, "", ["Falta cargar datos"]);
@@ -1377,7 +1395,8 @@
       .map((k) => ({ nombre: escHtml(CAT_LABEL[k] || (String(k).charAt(0).toUpperCase() + String(k).slice(1))), valor: cats[k] }))
       .sort((a, b) => b.valor - a.valor);
     const notaInv = cur.inversion.length ? " Inversión inicial aparte: " + fmtMoney(cur.totalInversion) + " (no cuenta en la caja ni en la ganancia)." : "";
-    document.getElementById("dash-gastos-hint").textContent = !hayG ? "Todavía no hay datos para mostrar." : (cur.gastos.length ? "Total " + fmtMoney(cur.totalGastos) + " en " + cur.gastos.length + (cur.gastos.length === 1 ? " gasto" : " gastos") + "." : "Sin gastos en este período.") + notaInv;
+    document.getElementById("dash-gastos-hint").textContent = !hayG ? "Todavía no hay datos para mostrar." : (cur.gastos.length ? "Total " + fmtMoney(cur.totalGastos) + " en " + cur.gastos.length + (cur.gastos.length === 1 ? " gasto" : " gastos") + "." : "Sin gastos en este período.") +
+      (cur.nImpagos > 0 ? " Incluye " + fmtMoney(cur.totalImpago) + " impagos (todavía no restan de la caja)." : "") + notaInv;
     document.getElementById("dash-gastos-bars").innerHTML = hayG ? barrasHtml(listaCats, cur.totalGastos) : "";
 
     // --- Ventas por canal ---
@@ -1490,6 +1509,9 @@
     }
     if (cur.nPorCobrar > 0) {
       notas.push({ warn: false, html: "Hay " + fmtMoney(cur.porCobrar) + " por cobrar (" + cur.nPorCobrar + (cur.nPorCobrar === 1 ? " pedido" : " pedidos") + " con saldo pendiente): la ganancia cuenta esas ventas, pero el saldo de caja solo suma lo cobrado" + (cur.nSenados > 0 ? " (las señas incluidas)" : "") + "." });
+    }
+    if (cur.nImpagos > 0) {
+      notas.push({ warn: false, html: "Hay " + fmtMoney(cur.totalImpago) + " en gastos impagos (" + cur.nImpagos + (cur.nImpagos === 1 ? " gasto" : " gastos") + "): ya cuentan en \"Otros gastos\" porque son un gasto aunque todavía no los hayas pagado, pero el saldo de caja recién los resta cuando los marcás como pagos." });
     }
     if (cur.totalInversion > 0) {
       notas.push({ warn: false, html: "Inversión inicial del período (" + fmtMoney(cur.totalInversion) + ") no se resta de la ganancia ni de la caja: se ve aparte." });
@@ -4258,6 +4280,11 @@
   const elGastoMonto = document.getElementById("gasto-monto");
   const elGastoTc = document.getElementById("gasto-tc");
   const elGastoCat = document.getElementById("gasto-categoria");
+  const elGastoFiltroPago = document.getElementById("gastos-filtro-pago");
+  const elGastoPagoWrap = document.getElementById("gasto-pago-wrap");
+  const elGastoPagoHint = document.getElementById("gasto-pago-hint");
+  const HINT_PAGO_GASTO = elGastoPagoHint.textContent;
+  const gastosPagoEnCurso = new Set(); // ids de gastos cuyo Pago / Impago se está guardando (para ignorar un segundo toque)
   let gastoGuardando = false;
   let gastosMsgTimer = null;
   let gastosMsgTipo = "";
@@ -4289,7 +4316,23 @@
     if (e.target.closest("[data-act='reintentar']")) refreshDatos({ manual: true });
   });
 
-  const gastosVisibles = () => gastosAll.filter((g) => ffGastos.dentro(g._f));
+  // Un gasto "impago" de verdad: la Inversión inicial no resta de la caja ni pago ni impaga, así que nunca cuenta como impago.
+  const gastoImpago = (g) => !esInversion(g) && !esGastoPagado(g);
+  const gastosVisibles = () => {
+    const f = colGastoPagado === false ? "todos" : elGastoFiltroPago.value;
+    return gastosAll.filter((g) => ffGastos.dentro(g._f) && (f === "todos" || (f === "impagos" ? gastoImpago(g) : !gastoImpago(g))));
+  };
+  elGastoFiltroPago.addEventListener("change", () => renderGastos());
+
+  // Botón-píldora Pago / Impago de cada gasto (no hay en Inversión inicial, ni mientras la columna no exista en la base).
+  function pagoGastoHtml(g) {
+    if (colGastoPagado === false || esInversion(g)) return "—";
+    const pagado = esGastoPagado(g);
+    return (
+      '<button type="button" class="pago-chip ' + (pagado ? "ok" : "pend") + '" data-act="toggle-pago-gasto" data-id="' + escAttr(g.id) + '" aria-label="' +
+      escAttr((pagado ? "Pago" : "Impago") + ". Tocá para marcar el gasto " + (g.concepto || "") + " como " + (pagado ? "impago" : "pago")) + '">' + (pagado ? "✓ Pago" : "Impago") + "</button>"
+    );
+  }
 
   function montoGastoHtml(g) {
     const m = monedaDe(g.moneda);
@@ -4309,6 +4352,11 @@
     } else if (gastosMsgTipo === "err") {
       ocultarMsgGastos();
     }
+    const sinColPago = colGastoPagado === false;
+    document.getElementById("gastos-sql").hidden = !sinColPago;
+    document.getElementById("gastos-toolbar").hidden = sinColPago;
+    document.getElementById("gastos-tabla").classList.toggle("sin-col-pago", sinColPago);
+    actualizarFormPagoGasto();
     const lista = gastosVisibles();
     const vacio = document.getElementById("gastos-empty");
     vacio.style.display = lista.length ? "none" : "block";
@@ -4324,7 +4372,7 @@
         return (
           '<tr><td data-label="Fecha">' + (g._f ? fmtDMY(g._f) : "—") + '</td><td data-label="Concepto">' + escHtml(g.concepto) +
           '</td><td data-label="Categoría">' + (inv ? '<span class="tag-inv">Inversión inicial</span>' : escHtml(g.categoria || "—")) +
-          '</td><td class="m" data-label="Monto">' + montoGastoHtml(g) + '</td><td data-label="Nota">' + escHtml(g.nota || "—") +
+          '</td><td class="m" data-label="Monto">' + montoGastoHtml(g) + '</td><td class="col-pago" data-label="Pago">' + pagoGastoHtml(g) + '</td><td data-label="Nota">' + escHtml(g.nota || "—") +
           '</td><td class="act"><div class="row-acts"><button type="button" class="btn-secondary btn-small" data-act="editar-gasto" data-id="' + id +
           '" aria-label="Editar el gasto ' + escAttr(g.concepto) + '">Editar</button><button type="button" class="btn-danger btn-small" data-act="eliminar-gasto" data-id="' + id +
           '" aria-label="Eliminar el gasto ' + escAttr(g.concepto) + '">Eliminar</button></div></td></tr>'
@@ -4335,10 +4383,16 @@
     const normales = lista.filter((g) => !esInversion(g));
     const invers = lista.filter(esInversion);
     const total = suma(normales, (g) => g.monto);
-    let pie = '<tr><td colspan="3"><span>Total de gastos' + (normales.length ? " (" + normales.length + ")" : "") + '</span></td><td class="m">' + escHtml(fmtMoney(total)) + "</td><td colspan='2'></td></tr>";
+    const impagosL = normales.filter(gastoImpago);
+    const resto = sinColPago ? "2" : "3"; // celdas vacías de la derecha (Pago, Nota y Acciones; sin la columna Pago son 2)
+    let pie = '<tr><td colspan="3"><span>Total de gastos' + (normales.length ? " (" + normales.length + ")" : "") + '</span></td><td class="m">' + escHtml(fmtMoney(total)) + "</td><td colspan='" + resto + "'></td></tr>";
+    if (impagosL.length) {
+      pie += '<tr><td colspan="3"><span>Impagos (' + impagosL.length + ') <span class="muted" style="font-weight:400">· todavía no restan de la caja</span></span></td><td class="m">' +
+        escHtml(fmtMoney(suma(impagosL, (g) => g.monto))) + "</td><td colspan='" + resto + "'></td></tr>";
+    }
     if (invers.length) {
       pie += '<tr><td colspan="3"><span>Inversión inicial (' + invers.length + ') <span class="muted" style="font-weight:400">· aparte, no cuenta en caja ni ganancia</span></span></td><td class="m">' +
-        escHtml(fmtMoney(suma(invers, (g) => g.monto))) + "</td><td colspan='2'></td></tr>";
+        escHtml(fmtMoney(suma(invers, (g) => g.monto))) + "</td><td colspan='" + resto + "'></td></tr>";
     }
     tfoot.innerHTML = lista.length ? pie : "";
   }
@@ -4374,6 +4428,19 @@
   }
   function hintCategoriaGasto() {
     document.getElementById("gasto-cat-hint").hidden = normCat(elGastoCat.value) !== CAT_INVERSION;
+    actualizarFormPagoGasto();
+  }
+  // "¿Ya lo pagaste?": no aplica a la Inversión inicial (no resta de la caja) y se apaga el Impago si falta el SQL.
+  function actualizarFormPagoGasto() {
+    const inv = normCat(elGastoCat.value) === CAT_INVERSION;
+    const sinCol = colGastoPagado === false;
+    elGastoPagoWrap.hidden = inv;
+    elGastoPagoHint.hidden = inv;
+    document.getElementById("gasto-pago-no").disabled = sinCol;
+    if (sinCol) document.getElementById("gasto-pago-si").checked = true;
+    elGastoPagoHint.textContent = sinCol
+      ? "Para anotar gastos como impagos falta correr " + SQL_GASTO_PAGO + " en Supabase. Mientras tanto todos los gastos restan de la caja."
+      : HINT_PAGO_GASTO;
   }
   elGastoMoneda.addEventListener("change", () => formMonedaGasto(true));
   elGastoMonto.addEventListener("input", actualizarEquivGasto);
@@ -4426,6 +4493,7 @@
     }
     elGastoCat.value = opt.value;
     document.getElementById("gasto-nota").value = g.nota || "";
+    document.getElementById(esGastoPagado(g) ? "gasto-pago-si" : "gasto-pago-no").checked = true;
     formMonedaGasto(false);
     hintCategoriaGasto();
     document.getElementById("gasto-form-title").textContent = "Editar gasto";
@@ -4463,7 +4531,45 @@
     if (!b) return;
     if (b.dataset.act === "editar-gasto") editarGasto(b.dataset.id);
     else if (b.dataset.act === "eliminar-gasto") eliminarGasto(b.dataset.id);
+    else if (b.dataset.act === "toggle-pago-gasto") cambiarPagoGasto(b.dataset.id, b);
   });
+
+  // Marca un gasto como pago o impago. Solo los pagos restan del saldo de caja: el Dashboard cambia en el acto.
+  async function cambiarPagoGasto(id, btn) {
+    const g = gastosAll.find((x) => String(x.id) === String(id));
+    if (!g || colGastoPagado === false || esInversion(g)) return;
+    const clave = String(g.id);
+    if (gastosPagoEnCurso.has(clave)) return;
+    const pagar = !esGastoPagado(g); // true = pasa a pago
+    const nombre = "«" + (g.concepto || "gasto") + "» (" + fmtMoney(num(g.monto)) + ")";
+    gastosPagoEnCurso.add(clave);
+    if (btn) btn.disabled = true;
+    let res;
+    try {
+      res = await stratoSb.from("gastos").update({ pagado: pagar }).eq("id", g.id).select("id");
+    } catch (e) {
+      res = { error: { message: e && e.message ? e.message : "error de conexión", red: true }, data: null };
+    }
+    gastosPagoEnCurso.delete(clave);
+    const falla = (texto) => {
+      if (btn) btn.disabled = false;
+      mostrarMsgGastos("err", texto + " El gasto " + nombre + " quedó como estaba (" + (esGastoPagado(g) ? "pago" : "impago") + ").");
+    };
+    if (res.error) {
+      const t = String(res.error.message || "") + " " + String(res.error.details || "") + " " + String(res.error.code || "");
+      if (!res.error.red && /pagado/i.test(t) && !/check constraint|23514/i.test(t)) falla("Todavía falta correr " + SQL_GASTO_PAGO + " en Supabase (agrega el Pago / Impago). Corrélo y volvé a intentar.");
+      else falla("No se pudo guardar el cambio (" + (res.error.message || "error desconocido") + ").");
+      return;
+    }
+    if (Array.isArray(res.data) && res.data.length === 0) { falla("El cambio no se guardó (no se encontró el gasto o falta permiso)."); return; }
+    g.pagado = pagar;
+    colGastoPagado = true;
+    renderGastos();
+    const nuevo = document.querySelector('#gastos-tbody button[data-act="toggle-pago-gasto"][data-id="' + String(id).replace(/["\\]/g, "\\$&") + '"]');
+    if (nuevo) nuevo.focus({ preventScroll: true });
+    renderDashboard();
+    mostrarMsgGastos("ok", "El gasto " + nombre + " quedó como " + (pagar ? "pago: ya se descontó del saldo de caja." : "impago: ya no resta del saldo de caja (queda por pagar)."));
+  }
 
   document.getElementById("form-gasto").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -4501,6 +4607,12 @@
       payload.tipo_cambio = r;
     }
     if (payload.monto > 1e9) return falla("El monto es demasiado grande.", elGastoMonto);
+    // Pago / Impago: solo se manda la columna cuando hace falta (un gasto nuevo pago no la manda: la base lo deja como pago).
+    // La Inversión inicial no resta de la caja, así que no se toca. Sin la columna en la base, todo sigue como siempre.
+    if (normCat(payload.categoria) !== CAT_INVERSION && colGastoPagado !== false) {
+      if (document.getElementById("gasto-pago-no").checked) payload.pagado = false;
+      else if (previo && previo.pagado === false) payload.pagado = true;
+    }
 
     const btn = document.getElementById("gasto-submit");
     const textoBtn = btn.textContent;
@@ -4523,8 +4635,10 @@
     btn.disabled = false;
     btn.textContent = textoBtn;
     if (error) {
-      const txt = String(error.message || "") + " " + String(error.code || "");
-      if (/moneda|monto_original|tipo_cambio|PGRST204/i.test(txt)) {
+      const txt = String(error.message || "") + " " + String(error.details || "") + " " + String(error.code || "");
+      if ("pagado" in payload && /pagado/i.test(txt) && !/check constraint|23514/i.test(txt)) {
+        errEl.textContent = "Todavía falta correr " + SQL_GASTO_PAGO + " en Supabase (agrega el Pago / Impago). Corrélo y volvé a guardar: lo que cargaste sigue acá.";
+      } else if (/moneda|monto_original|tipo_cambio|PGRST204/i.test(txt)) {
         errEl.textContent = "Todavía falta correr supabase/migracion_monedas_inversion.sql en Supabase (agrega las monedas). Corrélo y volvé a guardar: lo que cargaste sigue acá.";
       } else {
         errEl.textContent = "No se pudo guardar el gasto: " + (error.message || "error desconocido") + ". Lo que cargaste sigue acá.";
@@ -4543,7 +4657,7 @@
       "ok",
       (editando ? "Gasto actualizado: " : "Gasto guardado: ") + concepto + " · " + fmtMoney(payload.monto) +
         (moneda !== "UYU" ? " (" + fmtMon(moneda, payload.monto_original) + ")" : "") +
-        (normCat(payload.categoria) === CAT_INVERSION ? " · Inversión inicial: no cuenta en caja ni ganancia" : "") + "." +
+        (normCat(payload.categoria) === CAT_INVERSION ? " · Inversión inicial: no cuenta en caja ni ganancia" : payload.pagado === false ? " · Impago: no resta de la caja hasta que lo marques como pago" : "") + "." +
         (fuera ? " Queda fuera del período elegido, por eso no se ve en la lista." : "")
     );
   });
