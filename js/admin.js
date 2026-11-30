@@ -4673,6 +4673,7 @@
      uso_maquina       = valor_hora_maquina * horas_uso       (el $U por hora de máquina en uso: proporcional al tiempo de impresión)
      margen_error_monto = margen_error_pct * (material + electricidad + desgaste + acabados)
      costo_base        = material + electricidad + desgaste + acabados + margen_error_monto
+     accesorio_adicional = costo_por_unidad * unidades        (el total que se va a usar de ese accesorio)
      total_a_cobrar     = costo_base * margen_ganancia + uso_maquina + accesorio_adicional * margen_accesorio   (margen_accesorio = 1: se cobra al costo)
      costo_total        = costo_base + accesorio_adicional
      ganancia_neta      = total_a_cobrar - costo_total
@@ -4681,8 +4682,9 @@
    es plata extra que compensa el tiempo muerto, así que cuenta completa como ganancia.
    El "accesorio adicional" NO entra en costo_base ni en el margen de error:
    se suma aparte (es guita que sale del bolsillo tal cual, ej. un herraje comprado
-   para esa pieza puntual). Por defecto se cobra al costo (margen_accesorio = 1);
-   con un margen mayor se le suma ganancia. Cuenta como costo de la pieza.
+   para esa pieza puntual). Se carga el costo POR UNIDAD y cuántas unidades lleva la pieza: el total
+   (costo × unidades) es el que se multiplica por el margen. Por defecto 1 unidad y se cobra al costo
+   (margen_accesorio = 1); con un margen mayor se le suma ganancia. Cuenta como costo de la pieza.
   */
   function calcularCosto() {
     const potenciaW = numVal("calc-potencia");
@@ -4710,7 +4712,12 @@
     const precioFilamento = pesoGr > 0 ? (costoMaterial / pesoGr) * 1000 : filamentos.length ? filamentos[0].precio_kg : 0;
     const margenErrorPct = numVal("calc-margen-error") / 100;
     const margenGanancia = numVal("calc-margen-ganancia");
-    const accesorio = numVal("calc-accesorio");
+    // Accesorio adicional: el campo es el costo POR UNIDAD; el total que se usa de ese accesorio es costo × unidades.
+    // Unidades vacías, 0 o inválidas cuentan como 1 (así una cotización sin unidades da lo mismo que antes).
+    const accesorioUnitario = numVal("calc-accesorio");
+    const rawU = Number(document.getElementById("calc-accesorio-unidades").value);
+    const accesorioUnidades = Number.isFinite(rawU) && rawU > 0 ? rawU : 1;
+    const accesorio = accesorioUnidades === 1 ? accesorioUnitario : redondear2(accesorioUnitario * accesorioUnidades); // total
     const acabados = numVal("calc-acabados");
     const rawMA = Number(document.getElementById("calc-margen-accesorio").value);
     const margenAccesorio = Number.isFinite(rawMA) && rawMA >= 1 ? rawMA : 1; // 1 = el accesorio se cobra al costo
@@ -4734,7 +4741,7 @@
       filamentos,
       potenciaW, vidaUtilHoras, costoReposicion, precioFilamento, costoElectricidadKwh,
       horasImpresion, minutosAdicionales, pesoGr, margenErrorPct, margenGanancia, accesorio, acabados,
-      margenAccesorio, accesorioCobrado, costoTotal,
+      margenAccesorio, accesorioCobrado, costoTotal, accesorioUnitario, accesorioUnidades,
       horasUso, valorHora, usoMaquina, costoMaterial, costoElectricidad, desgasteMaquina, margenErrorMonto,
       costoBase, totalACobrar, gananciaNeta, gananciaPct,
     };
@@ -4765,9 +4772,11 @@
     if (r.acabados) html += calcLinea("Insumos extra / acabado", null, r.acabados, "+");
     html += '<div class="calc-line-total"><div>Costo base</div><div>' + fmtMoney(r.costoBase) + "</div></div>";
     if (r.accesorio) {
+      // Con más de una unidad el detalle muestra la cuenta (unidades × costo por unidad = total del accesorio).
+      const cuenta = r.accesorioUnidades !== 1 ? fmtNum(r.accesorioUnidades, 2) + " u × " + fmtMoney(r.accesorioUnitario) + " = " + fmtMoney(r.accesorio) : "";
       const subAcc = r.margenAccesorio > 1
-        ? "costo " + fmtMoney(r.accesorio) + " · lo cobrás a " + fmtMoney(r.accesorioCobrado) + " (margen " + r.margenAccesorio + "x)"
-        : "se cobra al costo, sin ganancia";
+        ? (cuenta || "costo " + fmtMoney(r.accesorio)) + " · lo cobrás a " + fmtMoney(r.accesorioCobrado) + " (margen " + r.margenAccesorio + "x)"
+        : (cuenta ? cuenta + " · " : "") + "se cobra al costo, sin ganancia";
       html += calcLinea("Accesorio adicional", subAcc, r.accesorio, "+");
     }
     if (r.accesorio) {
@@ -4783,13 +4792,23 @@
       fmtMoney(r.gananciaNeta) + " · " + r.gananciaPct.toFixed(1) + "%</div>";
 
     document.getElementById("calc-resultados").innerHTML = html;
+    // Cuenta del accesorio junto a los campos (solo cuando lleva más de una unidad)
+    const eqAcc = document.getElementById("calc-accesorio-equiv");
+    if (r.accesorioUnidades !== 1 && r.accesorio) {
+      eqAcc.textContent = fmtNum(r.accesorioUnidades, 2) + " u × " + fmtMoney(r.accesorioUnitario) + " = " + fmtMoney(r.accesorio) + " de accesorio en total" +
+        (r.margenAccesorio > 1 ? " · lo cobrás a " + fmtMoney(r.accesorioCobrado) : "");
+      eqAcc.hidden = false;
+    } else {
+      eqAcc.hidden = true;
+      eqAcc.textContent = "";
+    }
     return r;
   }
 
   document
     .querySelectorAll(
       "#calc-potencia, #calc-vida-util, #calc-costo-reposicion, #calc-costo-electricidad, #calc-valor-hora, " +
-        "#calc-horas, #calc-minutos, #calc-margen-ganancia, #calc-accesorio, #calc-margen-accesorio, #calc-acabados"
+        "#calc-horas, #calc-minutos, #calc-margen-ganancia, #calc-accesorio, #calc-accesorio-unidades, #calc-margen-accesorio, #calc-acabados"
     )
     .forEach((el) => el.addEventListener("input", renderResultados));
 
@@ -4943,6 +4962,7 @@
     document.getElementById("calc-margen-error-label").textContent = "35%";
     document.getElementById("calc-margen-ganancia").value = 2;
     document.getElementById("calc-accesorio").value = 0;
+    document.getElementById("calc-accesorio-unidades").value = 1;
     document.getElementById("calc-margen-accesorio").value = 1;
     document.getElementById("calc-acabados").value = 0;
     document.getElementById("calc-altura-capa").value = "0.20";
@@ -4982,7 +5002,9 @@
         peso_gr: r.pesoGr,
         margen_error_pct: r.margenErrorPct,
         margen_ganancia: r.margenGanancia,
-        costo_accesorio: r.accesorio,
+        costo_accesorio: r.accesorio, // el TOTAL del accesorio (costo por unidad × unidades): es lo que leen el historial, "Cargar como pedido" y el costo de las piezas
+        accesorio_unitario: r.accesorioUnitario,
+        accesorio_unidades: r.accesorioUnidades,
         margen_accesorio: r.margenAccesorio,
         costo_acabados: r.acabados,
         altura_capa: document.getElementById("calc-altura-capa").value,
@@ -5122,7 +5144,11 @@
     document.getElementById("calc-margen-error").value = margenErrorPctVal;
     document.getElementById("calc-margen-error-label").textContent = margenErrorPctVal + "%";
     document.getElementById("calc-margen-ganancia").value = inp.margen_ganancia ?? 2;
-    document.getElementById("calc-accesorio").value = inp.costo_accesorio ?? 0;
+    // Las cotizaciones anteriores a las unidades solo tienen el total del accesorio: se abren con ese valor y 1 unidad (mismo precio).
+    const accU = Number(inp.accesorio_unidades), accV = Number(inp.accesorio_unitario);
+    const conUnidades = inp.accesorio_unitario !== undefined && inp.accesorio_unitario !== null && inp.accesorio_unitario !== "" && Number.isFinite(accV) && Number.isFinite(accU) && accU > 0;
+    document.getElementById("calc-accesorio").value = conUnidades ? accV : inp.costo_accesorio ?? 0;
+    document.getElementById("calc-accesorio-unidades").value = conUnidades ? accU : 1;
     document.getElementById("calc-margen-accesorio").value = inp.margen_accesorio ?? 1; // las cotizaciones viejas cobraban el accesorio al costo
     document.getElementById("calc-acabados").value = inp.costo_acabados ?? 0;
     document.getElementById("calc-altura-capa").value = inp.altura_capa ?? "0.20";
