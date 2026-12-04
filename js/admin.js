@@ -19,6 +19,18 @@
 
   let categoriasCache = [];
   let productosCache = [];
+  // Íconos de línea de los botones de cada pedido (se pintan con el color del texto del botón).
+  const ICO = {
+    detalle: '<path d="M14 3H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M14 3l4 4v2"/><path d="M14 3v4h4"/><path d="M8.5 9h3M8.5 12.5h2"/><circle cx="15.5" cy="15.5" r="3.5"/><path d="M15.5 15v1.7M15.5 13.7v.01"/><path d="M18.2 18.2L21 21"/>',
+    etiqueta: '<path d="M3 3h8.5l9 9a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0L3 11.5z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+    editar: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4z"/>',
+    eliminar: '<path d="M4 7h16"/><path d="M10 7V4h4v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  };
+  const icoSvg = (k) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICO[k] + "</svg>";
+  // Botón de la fila de un pedido: ícono + texto (el texto solo se ve en celular; en pantalla grande queda para lectores y tooltip).
+  const btnFila = (clase, attrs, k, texto, titulo) =>
+    '<button type="button" class="' + clase + ' btn-small btn-ico" title="' + titulo + '" ' + attrs + ">" + icoSvg(k) + '<span class="btn-txt">' + texto + "</span></button>";
+
   let pedidosCache = [];
   let gastosAll = []; // todos los gastos: el dashboard y la pestaña Gastos (que los filtra por fecha en pantalla)
   let gastoEditId = null; // id del gasto que se está editando (null = gasto nuevo)
@@ -388,6 +400,7 @@
   let colSena = null; // lo mismo, para la columna `sena`
   const SQL_PAGO = "supabase/migracion_pago_plazo_valorhora.sql";
   const SQL_SENA = "supabase/migracion_sena.sql";
+  const SQL_CIUDAD = "supabase/migracion_ciudad_pedidos.sql";
   /* Pago / impago de cada gasto (columna `gastos.pagado`: supabase/migracion_gastos_pagado.sql). Un gasto cuenta como pago
      salvo que diga expresamente lo contrario: si la columna todavía no existe en la base, todo resta de la caja (igual que
      antes). Solo los gastos pagos restan del saldo de caja; los impagos se anotan y se ven aparte como "por pagar". */
@@ -1960,10 +1973,14 @@
           '</td><td data-label="Cliente"><span>' + escHtml(p.cliente_nombre) + canalTag(p.canal) + "<br><span class='muted'>" + escHtml(p.cliente_telefono) + '</span></span></td><td data-label="Items">' +
           resumenItems(p.items) + '</td><td data-label="Subtotal">' + subtotalCeldaHtml(p) + '</td><td data-label="Entrega">' + entregaCeldaHtml(p) +
           '</td><td data-label="Estado"><select class="estado-select estado-' + estadoClase + '" data-id="' + id + '" aria-label="Estado del pedido de ' + escAttr(p.cliente_nombre) + '">' +
-          estadoOptions + '</select></td><td class="act"><div class="row-acts"><button type="button" class="btn-secondary btn-small btn-detalle" aria-expanded="false" aria-controls="detalle-' + id + '">Detalle</button>' +
-          (esPedidoEnvio(p) && p.estado !== "cancelado" ? '<button type="button" class="btn-secondary btn-small" data-act="etiqueta-pedido" data-id="' + id + '" aria-label="Etiqueta de envío del pedido de ' + escAttr(p.cliente_nombre) + '">Etiqueta</button>' : "") +
-          '<button type="button" class="btn-secondary btn-small" data-act="editar-pedido" data-id="' + id + '" aria-label="Editar el pedido de ' + escAttr(p.cliente_nombre) + '">Editar</button>' +
-          '<button type="button" class="btn-danger btn-small" data-act="eliminar-pedido" data-id="' + id + '" aria-label="Eliminar el pedido de ' + escAttr(p.cliente_nombre) + '">Eliminar</button></div></td></tr>' +
+          estadoOptions + '</select></td><td class="act"><div class="row-acts">' +
+          btnFila("btn-secondary btn-detalle", 'aria-expanded="false" aria-controls="detalle-' + id + '"', "detalle", "Detalle", "Ver el detalle") +
+          (esPedidoEnvio(p) && p.estado !== "cancelado"
+            ? btnFila("btn-secondary", 'data-act="etiqueta-pedido" data-id="' + id + '" aria-label="Etiqueta de envío del pedido de ' + escAttr(p.cliente_nombre) + '"', "etiqueta", "Etiqueta", "Etiqueta de envío")
+            : '<span class="ico-slot" aria-hidden="true"></span>') +
+          btnFila("btn-secondary", 'data-act="editar-pedido" data-id="' + id + '" aria-label="Editar el pedido de ' + escAttr(p.cliente_nombre) + '"', "editar", "Editar", "Editar el pedido") +
+          btnFila("btn-danger", 'data-act="eliminar-pedido" data-id="' + id + '" aria-label="Eliminar el pedido de ' + escAttr(p.cliente_nombre) + '"', "eliminar", "Eliminar", "Eliminar el pedido") +
+          '</div></td></tr>' +
           '<tr class="detalle-row hidden-row" id="detalle-' + id + '" data-detalle-de="' + id + '"><td colspan="7">' + detallePedido(p) + "</td></tr>"
         );
       })
@@ -2029,6 +2046,7 @@
       "<strong>Items:</strong><br>" + (items || "—") + rentab +
       "<br><br><strong>Canal:</strong> " + escHtml(CANAL_LABEL[p.canal] || p.canal) + cotTxt +
       "<br><strong>Email:</strong> " + escHtml(p.cliente_email || "—") +
+      (p.ciudad ? "<br><strong>Ciudad:</strong> " + escHtml(p.ciudad) : "") +
       "<br><strong>Dirección:</strong> " + escHtml(p.direccion || "—") +
       "<br><strong>Pago:</strong> " + escHtml(p.pago || "—") + detallePagoPlazo(p) +
       "<br><strong>Notas:</strong> " + escHtml(p.notas || "—")
@@ -2509,6 +2527,15 @@
     if (f) { f.precio.value = String(ventaOrigen.sugerido); actualizarTotalVenta(); }
   });
 
+  // Departamento, ciudad y dirección solo se piden cuando la entrega es «Envío» (o si el pedido ya trae alguno de esos datos).
+  function sincronizarEnvioVenta() {
+    const esEnvio = document.getElementById("venta-entrega").value === "Envío";
+    const hayDatos = !!(document.getElementById("venta-depto").value || document.getElementById("venta-ciudad").value.trim() || document.getElementById("venta-direccion").value.trim());
+    document.getElementById("venta-envio").hidden = !(esEnvio || hayDatos);
+    document.getElementById("venta-depto-wrap").hidden = !esEnvio; // el departamento va dentro del texto «Envío — Canelones»
+  }
+  document.getElementById("venta-entrega").addEventListener("change", sincronizarEnvioVenta);
+
   // Vuelve el formulario a "venta nueva": saca las opciones y campos que solo existen al editar un pedido.
   function salirModoEdicion() {
     ventaEditId = null;
@@ -2519,7 +2546,7 @@
     document.getElementById("venta-edit-extra").hidden = true;
     document.getElementById("venta-guardar").textContent = "Guardar venta";
     ["venta-canal-web", "venta-estado-cancelado"].forEach((id) => { const o = document.getElementById(id); o.hidden = true; o.disabled = true; });
-    ["venta-entrega", "venta-pago", "venta-estado"].forEach((id) => document.getElementById(id).querySelectorAll("option[data-temp]").forEach((o) => o.remove()));
+    ["venta-entrega", "venta-depto", "venta-pago", "venta-estado"].forEach((id) => document.getElementById(id).querySelectorAll("option[data-temp]").forEach((o) => o.remove()));
   }
 
   function resetVenta() {
@@ -2527,6 +2554,7 @@
     salirModoEdicion();
     mostrarOrigenVenta();
     document.getElementById("form-venta").reset();
+    sincronizarEnvioVenta();
     document.getElementById("venta-fecha").value = todayStr();
     document.getElementById("venta-estado").value = "entregado";
     document.getElementById("venta-canal").value = "instagram";
@@ -2641,14 +2669,22 @@
     document.getElementById("venta-fecha").value = p._dia || todayStr();
     document.getElementById("venta-cliente").value = p.cliente_nombre || "";
     document.getElementById("venta-contacto").value = p.cliente_telefono && p.cliente_telefono !== "—" ? p.cliente_telefono : "";
-    asegurarOpcion("venta-entrega", p.entrega || "Retiro / en mano");
+    // La entrega de la web es «Envío — Canelones»: acá se separa en Entrega = Envío + Departamento = Canelones.
+    if (/^env[ií]o(\s*[—–-]+\s*.+)?$/i.test(String(p.entrega || "").trim())) {
+      asegurarOpcion("venta-entrega", "Envío");
+      asegurarOpcion("venta-depto", etqDeptoDe(p.entrega));
+    } else {
+      asegurarOpcion("venta-entrega", p.entrega || "Retiro / en mano");
+    }
     asegurarOpcion("venta-pago", p.pago || "");
     document.getElementById("venta-notas").value = p.notas || "";
     document.getElementById("venta-plazo").value = p._plazo || "";
     actualizarAvisoPlazoVenta();
     setCobroVenta(estadoCobro(p), senaDe(p));
     document.getElementById("venta-email").value = p.cliente_email || "";
+    document.getElementById("venta-ciudad").value = p.ciudad || "";
     document.getElementById("venta-direccion").value = p.direccion || "";
+    sincronizarEnvioVenta();
 
     elVentaItems.innerHTML = "";
     const items = Array.isArray(p.items) && p.items.length ? p.items : [null];
@@ -2763,7 +2799,7 @@
       nombre: etqLimpio(p.cliente_nombre, 80),
       contacto: etqLimpio(p.cliente_telefono, 40),
       depto: etqDeptoDe(p.entrega),
-      ciudad: "",
+      ciudad: etqLimpio(p.ciudad, 60),
       direccion: etqLimpio(p.direccion, 200),
     };
   }
@@ -2954,13 +2990,13 @@
           { t: "Fecha", w: 12, tipo: "fecha" }, { t: "Cliente", w: 24 }, { t: "Contacto", w: 18 }, { t: "Canal", w: 14 },
           { t: "Productos", w: 46, ajustar: true }, { t: "Subtotal ($U)", w: 14, tipo: "dinero" }, { t: "Entrega", w: 24 }, { t: "Pago", w: 20 },
           { t: "Cobro", w: 16 }, { t: "Cobrado ($U)", w: 14, tipo: "dinero" }, { t: "Falta cobrar ($U)", w: 16, tipo: "dinero" }, { t: "Plazo de entrega", w: 16, tipo: "fecha" },
-          { t: "Estado", w: 15 }, { t: "Email", w: 26 }, { t: "Dirección", w: 28 }, { t: "Notas", w: 30, ajustar: true },
+          { t: "Estado", w: 15 }, { t: "Email", w: 26 }, { t: "Ciudad", w: 20 }, { t: "Dirección", w: 28 }, { t: "Notas", w: 30, ajustar: true },
         ],
         filas: list.map((p) => [
           p._dia, p.cliente_nombre, p.cliente_telefono, CANAL_LABEL[p.canal] || p.canal, (p.items || []).map(itemTexto).join("; "), num(p.subtotal),
           p.entrega, p.pago, p.estado === "cancelado" ? "" : { pagado: "Pagado", senado: "Señado", pendiente: "Pago pendiente" }[estadoCobro(p)],
           p.estado === "cancelado" ? null : cobradoDe(p), p.estado === "cancelado" ? null : Math.max(num(p.subtotal) - cobradoDe(p), 0),
-          p._plazo, ESTADO_LABEL[p.estado] || p.estado, p.cliente_email, p.direccion, p.notas,
+          p._plazo, ESTADO_LABEL[p.estado] || p.estado, p.cliente_email, p.ciudad, p.direccion, p.notas,
         ]),
       };
       const filasItems = [];
@@ -3098,12 +3134,15 @@
     }
 
     const editando = ventaEditId !== null;
+    const entregaSel = document.getElementById("venta-entrega").value;
+    const deptoSel = document.getElementById("venta-depto").value;
+    const ciudad = limpiarTexto(document.getElementById("venta-ciudad").value, 60) || null;
     const payload = {
       cliente_nombre: cliente,
       cliente_telefono: contacto || "—",
       cliente_email: editando ? limpiarTexto(document.getElementById("venta-email").value, 120) || null : null,
-      entrega: document.getElementById("venta-entrega").value,
-      direccion: editando ? limpiarTexto(document.getElementById("venta-direccion").value, 200) || null : null,
+      entrega: entregaSel === "Envío" && deptoSel ? "Envío — " + deptoSel : entregaSel,
+      direccion: limpiarTexto(document.getElementById("venta-direccion").value, 200) || null,
       pago: document.getElementById("venta-pago").value || null,
       notas: limpiarTexto(document.getElementById("venta-notas").value, 300) || null,
       items: items,
@@ -3111,6 +3150,8 @@
       estado: estado,
       canal: canal,
     };
+    // La ciudad va en una columna nueva: solo se manda si hay algo que guardar (o que borrar), así la carga de siempre no depende del SQL.
+    if (ciudad || (editando && ventaEditOrig.ciudad)) payload.ciudad = ciudad;
     // Pago y plazo van en columnas nuevas. Si la base todavía no las tiene y el pedido no necesita nada especial
     // (pagado y sin plazo, que es lo de siempre), se guarda sin ellas para no trabar la carga.
     const necesitaColsNuevas = !pagado || !!plazo || (editando && (ventaEditOrig.plazo_entrega || ventaEditOrig.pagado === false));
@@ -3147,6 +3188,10 @@
       for (let intento = 0; intento < 3 && r.error; intento++) {
         const t = String(r.error.message || "") + " " + String(r.error.details || "") + " " + String(r.error.code || "");
         if (/check constraint|23514/i.test(t)) break; // un valor que la base rechaza, no una columna que falta
+        if ("ciudad" in payload && /ciudad/i.test(t) && /column|schema cache|PGRST204|42703/i.test(t)) {
+          r = { error: { message: "falta la columna de la ciudad", faltaSql: SQL_CIUDAD }, sinFilas: false };
+          break;
+        }
         if ("sena" in payload && /sena/i.test(t) && /column|schema cache|PGRST204|42703/i.test(t)) {
           colSena = false;
           if (cobro === "senado") { r = { error: { message: "falta la columna de la seña", faltaSql: SQL_SENA }, sinFilas: false }; break; }
@@ -3173,7 +3218,7 @@
     if (error) {
       const txt = String(error.message || "") + " " + String(error.code || "");
       if (error.faltaSql) {
-        elVentaError.textContent = "Todavía falta correr " + error.faltaSql + " en Supabase (agrega " + (error.faltaSql === SQL_SENA ? "la seña" : "el pago pendiente y el plazo de entrega") + "). Corrélo y volvé a guardar: lo que cargaste sigue acá.";
+        elVentaError.textContent = "Todavía falta correr " + error.faltaSql + " en Supabase (agrega " + (error.faltaSql === SQL_SENA ? "la seña" : error.faltaSql === SQL_CIUDAD ? "la ciudad de envío" : "el pago pendiente y el plazo de entrega") + "). Corrélo y volvé a guardar: lo que cargaste sigue acá.";
         sincronizarCobroVenta();
       } else if (/canal|row-level security|permission denied|42501|PGRST204/i.test(txt)) {
         elVentaError.textContent = editando

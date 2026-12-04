@@ -521,6 +521,20 @@
   .etq-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--border); }
   .etq-foot .btn { width: auto; min-width: 220px; }
   .etq-nota { font-size: 12px; color: var(--text-muted); flex-basis: 100%; margin: 0; }
+
+  /* Botones de cada pedido: cuadrados chicos con ícono (en celular llevan el texto al lado) */
+  .row-acts .btn-ico { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 34px; height: 34px; padding: 0; flex: none; }
+  .row-acts .ico-slot { width: 34px; height: 34px; flex: none; }
+  .btn-ico .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .btn-ico .btn-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 700px) {
+    .row-acts .ico-slot { display: none; }
+    .row-acts .btn-ico { width: auto; height: auto; padding: 8px 12px; }
+    .btn-ico .btn-txt { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  }
+  @media (pointer: coarse) and (min-width: 701px) {
+    .row-acts .btn-ico, .row-acts .ico-slot { width: 44px; height: 44px; }
+  }
 </style>
 </head>
 <body>
@@ -710,6 +724,42 @@
                 </select>
               </div>
             </div>
+            <div id="venta-envio" hidden>
+              <div class="grid2">
+                <div id="venta-depto-wrap">
+                  <label for="venta-depto">Departamento</label>
+                  <select id="venta-depto">
+                    <option value="">Sin indicar</option>
+                    <option>Artigas</option>
+                    <option>Canelones</option>
+                    <option>Cerro Largo</option>
+                    <option>Colonia</option>
+                    <option>Durazno</option>
+                    <option>Flores</option>
+                    <option>Florida</option>
+                    <option>Lavalleja</option>
+                    <option>Maldonado</option>
+                    <option>Montevideo</option>
+                    <option>Paysandú</option>
+                    <option>Río Negro</option>
+                    <option>Rivera</option>
+                    <option>Rocha</option>
+                    <option>Salto</option>
+                    <option>San José</option>
+                    <option>Soriano</option>
+                    <option>Tacuarembó</option>
+                    <option>Treinta y Tres</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="venta-ciudad">Ciudad (opcional)</label>
+                  <input type="text" id="venta-ciudad" maxlength="60" placeholder="Ej: Ciudad de la Costa" autocomplete="off">
+                </div>
+              </div>
+              <label for="venta-direccion">Dirección de envío (opcional)</label>
+              <input type="text" id="venta-direccion" maxlength="200" placeholder="Calle, número, apto, referencias" autocomplete="off">
+              <p class="field-hint">Estos datos salen en la etiqueta de envío. Si dejás la dirección vacía, la etiqueta dice «Retira en agencia».</p>
+            </div>
             <div class="grid2">
               <div>
                 <label for="venta-plazo">Plazo de entrega (opcional)</label>
@@ -735,10 +785,6 @@
               <div>
                 <label for="venta-email">Email (opcional)</label>
                 <input type="email" id="venta-email" maxlength="120">
-              </div>
-              <div>
-                <label for="venta-direccion">Dirección de envío (opcional)</label>
-                <input type="text" id="venta-direccion" maxlength="200">
               </div>
             </div>
             <span class="venta-lbl" id="venta-items-lbl">Productos</span>
