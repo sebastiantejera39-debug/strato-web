@@ -494,6 +494,33 @@
     .row-del { min-width: 44px; min-height: 44px; }
     .btn-small, .btn-soft { padding-top: 10px; padding-bottom: 10px; }
   }
+
+  /* Etiquetas de envío (diálogo con vista previa) */
+  .card-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  dialog.etq-dialog { margin: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0; width: min(980px, 96vw); max-height: 92vh; color: var(--text); background: #FFFFFF; }
+  dialog.etq-dialog[open] { display: flex; flex-direction: column; }
+  dialog.etq-dialog::backdrop { background: rgba(36, 16, 8, 0.5); }
+  .etq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .etq-head h2 { margin: 0; font-size: 20px; }
+  .etq-body { padding: 18px 24px; overflow: auto; flex: 1; min-height: 0; }
+  .etq-ayuda { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+  .etq-vacio { font-size: 14px; padding: 14px; background: var(--bg-section); border-radius: 3px; margin-bottom: 14px; }
+  .etq-item { border: 1px solid var(--border); border-radius: 4px; margin-bottom: 8px; background: #FFFFFF; }
+  .etq-item > summary { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; list-style: none; }
+  .etq-item > summary::-webkit-details-marker { display: none; }
+  .etq-item > summary input[type="checkbox"] { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
+  .etq-item-t { display: flex; flex-direction: column; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+  .etq-item-s { font-size: 12px; color: var(--text-muted); }
+  .etq-item-edit { font-size: 12px; color: var(--accent); text-decoration: underline; flex: none; }
+  .etq-item[open] .etq-item-edit { visibility: hidden; }
+  .etq-item > :not(summary) { margin-left: 12px; margin-right: 12px; }
+  .etq-item > .etq-campos { padding-top: 4px; }
+  .etq-sub { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin: 18px 0 8px; }
+  .etq-prev-wrap { overflow: hidden; background: #E9E4DC; border-radius: 4px; max-width: 700px; margin: 0 auto; }
+  .etq-prev { display: block; border: 0; transform-origin: 0 0; background: #E9E4DC; }
+  .etq-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--border); }
+  .etq-foot .btn { width: auto; min-width: 220px; }
+  .etq-nota { font-size: 12px; color: var(--text-muted); flex-basis: 100%; margin: 0; }
 </style>
 </head>
 <body>
@@ -733,7 +760,10 @@
       <div class="card">
         <div class="card-head mb">
           <h2>Pedidos</h2>
-          <button type="button" class="btn-soft" id="pedidos-excel" title="Descarga en Excel los pedidos que se ven ahora, con los filtros aplicados">⬇ Descargar Excel</button>
+          <div class="card-head-btns">
+            <button type="button" class="btn-soft" id="pedidos-etiquetas" title="Imprime las etiquetas de los pedidos que van con envío, 4 por hoja A4">Etiquetas de envío</button>
+            <button type="button" class="btn-soft" id="pedidos-excel" title="Descarga en Excel los pedidos que se ven ahora, con los filtros aplicados">⬇ Descargar Excel</button>
+          </div>
         </div>
         <div class="inline-msg" id="pedidos-msg" role="status" hidden></div>
         <div class="inline-msg err" id="pedidos-sql" role="status" hidden>Para usar el pago pendiente y el plazo de entrega falta correr <strong>supabase/migracion_pago_plazo_valorhora.sql</strong> en Supabase. Mientras tanto todos los pedidos cuentan como pagados.</div>
@@ -1500,6 +1530,26 @@
     </div>
   </div>
 </div>
+
+<dialog class="etq-dialog" id="etiqueta-dialog" aria-labelledby="etq-titulo">
+  <div class="etq-head">
+    <h2 id="etq-titulo">Etiquetas de envío</h2>
+    <button type="button" class="btn-secondary btn-small" id="etq-cerrar">Cerrar</button>
+  </div>
+  <div class="etq-body">
+    <p class="etq-ayuda" id="etq-ayuda"></p>
+    <div class="inline-msg err" id="etq-msg" role="alert" hidden></div>
+    <div id="etq-lista"></div>
+    <div id="etq-prev-wrap-t" class="etq-sub">Vista previa (A4 horizontal, en blanco y negro)</div>
+    <div class="etq-prev-wrap" id="etq-prev-wrap"><iframe class="etq-prev" id="etq-prev" title="Vista previa de las etiquetas" tabindex="-1"></iframe></div>
+  </div>
+  <div class="etq-foot">
+    <span id="etq-resumen" aria-live="polite"></span>
+    <button type="button" class="btn" id="etq-imprimir">Imprimir / guardar PDF</button>
+    <p class="etq-nota">Se abre la ventana de impresión: elegí tu impresora, o «Guardar como PDF» para descargar el archivo. Papel A4, orientación horizontal y sin márgenes; después recortás por las líneas punteadas.</p>
+  </div>
+</dialog>
+<datalist id="etq-deptos"><option value="Artigas"><option value="Canelones"><option value="Cerro Largo"><option value="Colonia"><option value="Durazno"><option value="Flores"><option value="Florida"><option value="Lavalleja"><option value="Maldonado"><option value="Montevideo"><option value="Paysandú"><option value="Río Negro"><option value="Rivera"><option value="Rocha"><option value="Salto"><option value="San José"><option value="Soriano"><option value="Tacuarembó"><option value="Treinta y Tres"></datalist>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="js/products.js"></script>
