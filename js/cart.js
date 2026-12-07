@@ -21,6 +21,7 @@ const CART_KEY = "strato_cart_v1";
    pedido guardado rechazan el código. Para apagar un cupón antes de tiempo basta con borrarlo de los dos. */
 const STRATO_CUPONES = {
   CYBER15: { tipo: "porcentaje", valor: 15, desde: "2026-11-02", hasta: "2026-11-05" }, // Cyber Monday
+  ATGVP389: { tipo: "porcentaje", valor: 20, desde: "2026-12-07", hasta: "2027-01-06" }, // cupón personal 20%
 };
 
 const CUPON_KEY = "strato_cupon_v1";

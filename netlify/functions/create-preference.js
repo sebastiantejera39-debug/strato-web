@@ -30,6 +30,7 @@ const DEFAULT_RECARGO_PCT = 11.6; // cubre la comisión de MP: 5,99% al instante
    (AAAA-MM-DD), ambos incluidos; sin `hasta` no vence. Solo se admiten porcentajes (1 a 90). */
 const CUPONES = {
   CYBER15: { tipo: 'porcentaje', valor: 15, desde: '2026-11-02', hasta: '2026-11-05' }, // Cyber Monday
+  ATGVP389: { tipo: 'porcentaje', valor: 20, desde: '2026-12-07', hasta: '2027-01-06' }, // cupón personal 20%
 };
 const MAX_CUPON_LEN = 30;
 
