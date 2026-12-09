@@ -535,6 +535,74 @@
   @media (pointer: coarse) and (min-width: 701px) {
     .row-acts .btn-ico, .row-acts .ico-slot { width: 44px; height: 44px; }
   }
+
+  /* Calendario de pedidos (por plazo de entrega) */
+  .cal-sub { font-size: 13px; margin-top: 2px; }
+  .cal-nav { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; }
+  .cal-mes { flex: 1; min-width: 0; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--accent); margin: 0; }
+  .cal-flecha { min-width: 40px; font-size: 20px; line-height: 1; padding-left: 0; padding-right: 0; }
+  .cal-leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin-bottom: 6px; }
+  .cal-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .cal-sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid; flex: none; }
+  .cal-sw.verde, .cal-dia.verde { background: #D9EDE0; border-color: #8FC3A0; color: #1F5132; }
+  .cal-sw.amarillo, .cal-dia.amarillo { background: #FBE8AE; border-color: #DDBB55; color: #6B4A00; }
+  .cal-sw.rojo, .cal-dia.rojo { background: #F5C6BE; border-color: #DB8A7D; color: #7E2A20; }
+  .cal-nota { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+  .cal-semana, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .cal-semana span { text-align: center; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 0; }
+  .cal-grid[hidden] { display: none; }
+  .cal-vacio { min-height: 84px; }
+  .cal-dia { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; width: 100%; min-height: 84px; padding: 8px 10px; border: 1px solid; border-radius: 4px; text-align: left; font-size: 13px; line-height: 1.2; }
+  .cal-n { font-weight: 600; font-size: 15px; min-width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; margin: -2px 0 0 -4px; font-variant-numeric: tabular-nums; }
+  .cal-dia.hoy .cal-n { background: var(--accent); color: #FFFFFF; }
+  .cal-mas { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; line-height: 1; }
+  .cal-cant { font-size: 13px; min-height: 16px; }
+  .cal-cant b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cal-dia.pasado { opacity: 0.78; }
+  .cal-dia { -webkit-tap-highlight-color: transparent; }
+  .cal-dia:active { transform: scale(0.97); }
+  @media (hover: hover) { .cal-dia:hover { box-shadow: 0 0 0 2px var(--accent); } .cal-dia:hover .cal-mas { background: var(--accent); border-color: var(--accent); color: #FFFFFF; } }
+  .cal-resumen { font-size: 13px; margin-top: 14px; }
+  dialog.cal-dialog { width: min(660px, 96vw); }
+  .cal-dlg-chip { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; border: 1px solid; margin-left: 6px; vertical-align: 1px; }
+  .cal-dlg-chip.verde { background: #D9EDE0; border-color: #8FC3A0; color: #1F5132; }
+  .cal-dlg-chip.amarillo { background: #FBE8AE; border-color: #DDBB55; color: #6B4A00; }
+  .cal-dlg-chip.rojo { background: #F5C6BE; border-color: #DB8A7D; color: #7E2A20; }
+  .cal-grupo-t { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; color: var(--text-muted); margin: 16px 0 8px; }
+  .cal-grupo-t:first-child { margin-top: 0; }
+  .cal-ped { border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; background: #FFFFFF; }
+  .cal-ped.hecho { background: var(--bg-section); }
+  .cal-ped-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cal-ped-top strong { overflow-wrap: anywhere; min-width: 0; }
+  .cal-ped-top .canal-tag { margin-left: 0; }
+  .cal-est { margin-left: auto; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; white-space: nowrap; background: var(--bg-section); color: var(--text-muted); border: 1px solid var(--border); }
+  .cal-est.nuevo { background: #EFE8FB; color: #4A2C85; border-color: rgba(74,44,133,0.3); }
+  .cal-est.confirmado { background: #E4EEF9; color: #1E4A85; border-color: rgba(30,74,133,0.3); }
+  .cal-est.en_produccion { background: #FBF1DC; color: #7A5200; border-color: rgba(122,82,0,0.35); }
+  .cal-est.listo { background: #EAF3EC; color: #25573A; border-color: rgba(47,107,67,0.3); }
+  .cal-ped-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .cal-ped-items { font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
+  .cal-ped-pie { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .cal-ped-pie .cal-total { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cal-ped-pie .btn-soft { margin-left: auto; }
+  .cal-ped-pie .pago-chip { min-height: 0; padding: 3px 10px; } /* acá es solo una etiqueta, no un botón: sin el alto táctil de la tabla */
+  @media (max-width: 700px) {
+    .cal-semana, .cal-grid { gap: 3px; }
+    .cal-semana span { font-size: 11px; letter-spacing: 0; }
+    .cal-vacio { min-height: 60px; }
+    .cal-dia { min-height: 60px; padding: 4px 3px 4px; align-items: center; }
+    .cal-n { font-size: 12px; min-width: 18px; height: 18px; margin: 0; align-self: flex-start; }
+    .cal-mas { top: 4px; right: 3px; width: 14px; height: 14px; font-size: 11px; border-width: 1px; }
+    .cal-cant { align-self: center; }
+    .cal-cant-txt { display: none; }
+    .cal-cant b { font-size: 17px; }
+    .cal-cant { text-align: center; }
+    .cal-mes { font-size: 16px; }
+    dialog.cal-dialog .etq-head, dialog.cal-dialog .etq-body { padding-left: 16px; padding-right: 16px; }
+    .cal-est { margin-left: 0; }
+    .cal-ped-pie .btn-soft { margin-left: 0; width: 100%; }
+  }
+  @media (pointer: coarse) { .cal-flecha { min-width: 44px; min-height: 44px; } }
 </style>
 </head>
 <body>
@@ -800,6 +868,34 @@
               <button type="button" class="btn-secondary" id="venta-cancelar">Cancelar</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <div class="card" id="cal-card">
+        <div class="card-head">
+          <div>
+            <h2 id="cal-titulo">Calendario de pedidos</h2>
+            <p class="cal-sub muted">Pedidos pendientes según el plazo de entrega, día por día</p>
+          </div>
+          <button type="button" class="btn btn-small" id="cal-toggle" aria-expanded="false" aria-controls="cal-body">Ver calendario</button>
+        </div>
+        <div id="cal-body" hidden>
+          <div class="cal-nav">
+            <button type="button" class="btn-soft cal-flecha" id="cal-prev" aria-label="Mes anterior">&#8249;</button>
+            <h3 class="cal-mes" id="cal-mes" aria-live="polite"></h3>
+            <button type="button" class="btn-soft cal-flecha" id="cal-next" aria-label="Mes siguiente">&#8250;</button>
+            <button type="button" class="btn-soft" id="cal-hoy">Hoy</button>
+          </div>
+          <div class="cal-leyenda" role="list" aria-label="Colores del calendario">
+            <span role="listitem"><i class="cal-sw verde" aria-hidden="true"></i>0 a 3 pedidos</span>
+            <span role="listitem"><i class="cal-sw amarillo" aria-hidden="true"></i>4 y 5 pedidos</span>
+            <span role="listitem"><i class="cal-sw rojo" aria-hidden="true"></i>Más de 5 pedidos</span>
+          </div>
+          <p class="cal-nota">Cuenta los pedidos que todavía hay que hacer (nuevo, confirmado y en producción) según su plazo de entrega. Los que están listos, entregados o cancelados no suman. Tocá un día para ver sus pedidos.</p>
+          <div class="inline-msg" id="cal-aviso" role="status" hidden></div>
+          <div class="cal-semana" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+          <div class="cal-grid" id="cal-grid" role="group" aria-label="Días del mes"></div>
+          <p class="cal-resumen muted" id="cal-resumen"></p>
         </div>
       </div>
 
@@ -1593,6 +1689,16 @@
     <span id="etq-resumen" aria-live="polite"></span>
     <button type="button" class="btn" id="etq-imprimir">Imprimir / guardar PDF</button>
     <p class="etq-nota">Se abre la ventana de impresión: elegí tu impresora, o «Guardar como PDF» para descargar el archivo. Papel A4, orientación horizontal y sin márgenes; después recortás por las líneas punteadas.</p>
+  </div>
+</dialog>
+<dialog class="etq-dialog cal-dialog" id="cal-dialog" aria-labelledby="cal-dlg-titulo">
+  <div class="etq-head">
+    <h2 id="cal-dlg-titulo">Pedidos del día</h2>
+    <button type="button" class="btn-secondary btn-small" id="cal-dlg-cerrar">Cerrar</button>
+  </div>
+  <div class="etq-body">
+    <p class="etq-ayuda" id="cal-dlg-sub"></p>
+    <div id="cal-dlg-lista"></div>
   </div>
 </dialog>
 <datalist id="etq-deptos"><option value="Artigas"><option value="Canelones"><option value="Cerro Largo"><option value="Colonia"><option value="Durazno"><option value="Flores"><option value="Florida"><option value="Lavalleja"><option value="Maldonado"><option value="Montevideo"><option value="Paysandú"><option value="Río Negro"><option value="Rivera"><option value="Rocha"><option value="Salto"><option value="San José"><option value="Soriano"><option value="Tacuarembó"><option value="Treinta y Tres"></datalist>

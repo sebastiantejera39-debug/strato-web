@@ -1727,6 +1727,7 @@
       ocultarMsgPedidos();
     }
     actualizarBadge();
+    renderCalendario();
   }
 
   // Después de una actualización automática: no se redibuja la lista si el usuario está leyendo un detalle.
@@ -1948,6 +1949,7 @@
   }
 
   function renderPedidos() {
+    renderCalendario();
     actualizarAvisoPlazos();
     const base = pedidosBase();
     actualizarChipsPedidos(base);
@@ -2142,6 +2144,7 @@
       refrescarFilaPedido(p);
       actualizarChipsPedidos(pedidosBase());
     }
+    renderCalendario(); // listo, entregado o cancelado dejan de pesar en el día; el calendario se entera acá porque la fila no se redibuja entera
     actualizarAvisoPlazos(); // entregar o cancelar un pedido cambia si su plazo cuenta como urgente
     renderDashboard();
     actualizarBadge();
@@ -2298,6 +2301,7 @@
       if (nuevo) nuevo.focus({ preventScroll: true });
       actualizarChipsPedidos(pedidosBase());
     }
+    renderCalendario(); // la ventana de un día muestra si el pedido está cobrado
     const total = num(p.subtotal);
     mostrarMsgPedidos("ok", "El pedido de " + quien + " (" + fmtMoney(total) + ") quedó " + (
       modo === "pagado" ? "como pagado: ya suma el total al saldo de caja."
@@ -2334,6 +2338,218 @@
     }
   }
   window.stratoAdminVerPedido = function (id) { irAPedidos("nuevo", id); }; // compatibilidad con la versión anterior
+
+  /* ============ CALENDARIO DE PEDIDOS ============
+     Cuadro desplegable de Pedidos (cerrado por defecto): un mes por pantalla, con cada día pintado según cuántos pedidos
+     PENDIENTES tienen ese día como plazo de entrega: verde de 0 a 3, amarillo 4 y 5, rojo más de 5. Pesan los pedidos
+     que todavía hay que hacer (nuevo, confirmado, en producción, o un estado raro); los listos, entregados y cancelados
+     no suman. Cada día es un botón con un "+" que abre la lista de sus pedidos (los listos y entregados salen aparte,
+     los cancelados no salen). Los pedidos sin plazo de entrega no tienen día: no aparecen en el calendario. */
+  const elCalToggle = document.getElementById("cal-toggle");
+  const elCalBody = document.getElementById("cal-body");
+  const elCalGrid = document.getElementById("cal-grid");
+  const elCalMes = document.getElementById("cal-mes");
+  const elCalAviso = document.getElementById("cal-aviso");
+  const elCalResumen = document.getElementById("cal-resumen");
+  const elCalDlg = document.getElementById("cal-dialog");
+  const CAL_MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const CAL_DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+  const CAL_NIVEL_TXT = { verde: "día tranquilo", amarillo: "día cargado", rojo: "día muy cargado" };
+  let calMes = ""; // mes que se está viendo, "AAAA-MM" (vacío = el de hoy)
+  let calFoco = ""; // día que recibe el foco con Tab (un solo día a la vez, el resto se recorre con las flechas)
+  let calFirma = ""; // lo último que se dibujó: si no cambió nada, no se vuelve a dibujar
+  let calDiaAbierto = ""; // día cuya ventana está abierta
+  let calDlgFirma = "";
+
+  // Pesa en el color del día: todo lo que todavía hay que hacer.
+  const calPesa = (p) => p.estado !== "listo" && p.estado !== "entregado" && p.estado !== "cancelado";
+  const calNivel = (n) => (n <= 3 ? "verde" : n <= 5 ? "amarillo" : "rojo");
+  const calDiaSemana = (dia) => (new Date(dia + "T12:00:00Z").getUTCDay() + 6) % 7; // 0 = lunes … 6 = domingo
+  const calMesTexto = (mesKey) => CAL_MESES[Number(mesKey.slice(5, 7)) - 1] + " " + mesKey.slice(0, 4);
+  function calFechaLarga(dia) {
+    return CAL_DIAS[calDiaSemana(dia)] + " " + Number(dia.slice(8, 10)) + " de " + CAL_MESES[Number(dia.slice(5, 7)) - 1].toLowerCase() + " de " + dia.slice(0, 4);
+  }
+  function calMesMas(mesKey, n) {
+    return new Date(Date.UTC(Number(mesKey.slice(0, 4)), Number(mesKey.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
+  }
+  const calSingPlu = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+
+  // Cuántos pedidos pendientes (pend) y ya hechos (hechos: listos o entregados) hay en cada día del mes.
+  function calConteoMes(mesKey) {
+    const por = {};
+    pedidosCache.forEach((p) => {
+      if (!p._plazo || p.estado === "cancelado" || p._plazo.slice(0, 7) !== mesKey) return;
+      const c = por[p._plazo] || (por[p._plazo] = { pend: 0, hechos: 0 });
+      if (calPesa(p)) c.pend++; else c.hechos++;
+    });
+    return por;
+  }
+  function calOrdenEstado(p) {
+    const i = ESTADOS.indexOf(p.estado);
+    return i < 0 ? 0 : i; // un estado raro cuenta como pendiente: va primero
+  }
+  function calPedidosDelDia(dia) {
+    const lista = pedidosCache.filter((p) => p._plazo === dia && p.estado !== "cancelado");
+    const ordenar = (a, b) => calOrdenEstado(a) - calOrdenEstado(b) || String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.id).localeCompare(String(b.id));
+    return { pend: lista.filter(calPesa).sort(ordenar), hechos: lista.filter((p) => !calPesa(p)).sort(ordenar) };
+  }
+
+  function calDatosFirma() {
+    return pedidosCache.map((p) => [p.id, p.estado, p._plazo, p.subtotal, p.pagado, p.sena, p.cliente_nombre, p.cliente_telefono, p.entrega, p.canal, (p.items || []).length].join(":")).join(",");
+  }
+
+  function renderCalendario(forzar) {
+    if (elCalBody.hidden) return;
+    const hoy = todayStr();
+    if (!calMes) calMes = hoy.slice(0, 7);
+    const sinColumna = colsPedidoNuevas === false;
+    const firma = [calMes, hoy, sinColumna, pedidosEstado.hayDatos, pedidosEstado.ok, calDatosFirma()].join("|");
+    if (!forzar && firma === calFirma) return;
+    calFirma = firma;
+    elCalMes.textContent = calMesTexto(calMes);
+
+    // Sin datos todavía, o sin la columna del plazo: no hay nada que pintar (y mostrar todo en verde engañaría).
+    let aviso = "";
+    if (sinColumna) aviso = "Para usar el calendario falta correr <strong>" + SQL_PAGO + "</strong> en Supabase: agrega el plazo de entrega de cada pedido.";
+    else if (!pedidosEstado.hayDatos) aviso = pedidosEstado.intento && !pedidosEstado.ok ? "No se pudieron cargar los pedidos, así que no hay calendario por ahora." : "Cargando pedidos…";
+    elCalAviso.className = "inline-msg" + (sinColumna || (pedidosEstado.intento && !pedidosEstado.ok) ? " err" : "");
+    elCalAviso.innerHTML = aviso;
+    elCalAviso.hidden = !aviso;
+    elCalGrid.hidden = !!aviso;
+    if (aviso) { elCalGrid.innerHTML = ""; elCalResumen.textContent = ""; return; }
+
+    const por = calConteoMes(calMes);
+    const primero = calMes + "-01";
+    const ultimo = Number(monthEndStr(primero).slice(8, 10));
+    const foco = calFoco && calFoco.slice(0, 7) === calMes ? calFoco : hoy.slice(0, 7) === calMes ? hoy : primero;
+    calFoco = foco;
+    let html = "";
+    for (let i = calDiaSemana(primero); i > 0; i--) html += '<span class="cal-vacio" aria-hidden="true"></span>';
+    let rojos = 0, amarillos = 0, pendMes = 0;
+    for (let d = 1; d <= ultimo; d++) {
+      const dia = calMes + "-" + String(d).padStart(2, "0");
+      const c = por[dia] || { pend: 0, hechos: 0 };
+      const nivel = calNivel(c.pend);
+      pendMes += c.pend;
+      if (nivel === "rojo") rojos++; else if (nivel === "amarillo") amarillos++;
+      const label = calFechaLarga(dia) + (dia === hoy ? " (hoy)" : "") + ": " +
+        (c.pend ? calSingPlu(c.pend, "pedido pendiente", "pedidos pendientes") + ", " + CAL_NIVEL_TXT[nivel] : "sin pedidos pendientes") +
+        (c.hechos ? "; " + calSingPlu(c.hechos, "ya listo o entregado", "ya listos o entregados") : "") + ". Ver los pedidos de este día.";
+      html +=
+        '<button type="button" class="cal-dia ' + nivel + (dia === hoy ? " hoy" : "") + (dia < hoy ? " pasado" : "") + '" data-dia="' + dia + '" tabindex="' + (dia === foco ? "0" : "-1") + '" aria-label="' + escAttr(label) + '">' +
+        '<span class="cal-n" aria-hidden="true">' + d + '</span><span class="cal-mas" aria-hidden="true">+</span>' +
+        '<span class="cal-cant" aria-hidden="true">' + (c.pend ? "<b>" + c.pend + '</b><span class="cal-cant-txt"> ' + (c.pend === 1 ? "pedido" : "pedidos") + "</span>" : "") + "</span></button>";
+    }
+    elCalGrid.innerHTML = html;
+
+    const sinPlazo = pedidosCache.filter((p) => !p._plazo && calPesa(p)).length;
+    elCalResumen.textContent =
+      calSingPlu(pendMes, "pedido pendiente con plazo", "pedidos pendientes con plazo") + " en " + CAL_MESES[Number(calMes.slice(5, 7)) - 1].toLowerCase() +
+      (rojos || amarillos ? " (" + [rojos ? calSingPlu(rojos, "día en rojo", "días en rojo") : "", amarillos ? calSingPlu(amarillos, "día en amarillo", "días en amarillo") : ""].filter(Boolean).join(", ") + ")" : "") + "." +
+      (sinPlazo ? " " + calSingPlu(sinPlazo, "pedido pendiente no tiene", "pedidos pendientes no tienen") + " plazo de entrega y no aparece" + (sinPlazo === 1 ? "" : "n") + " en el calendario." : "");
+    if (calDiaAbierto && elCalDlg.open) renderDiaCalendario();
+  }
+
+  /* ---- Ventana del día ---- */
+  function calPedidoHtml(p, hecho) {
+    const ec = estadoCobro(p);
+    const cobro = ec === "pagado" ? ["ok", "Pagado"] : ec === "senado" ? ["sena", "Señado · " + fmtMoney(senaDe(p))] : ["pend", "Pago pendiente"];
+    const conocido = ESTADOS.includes(p.estado);
+    const sub = [p.cliente_telefono, p.entrega].map((x) => String(x || "").trim()).filter(Boolean).map(escHtml).join(" · ");
+    return (
+      '<article class="cal-ped' + (hecho ? " hecho" : "") + '">' +
+      '<div class="cal-ped-top"><strong>' + escHtml(p.cliente_nombre || "Sin nombre") + "</strong>" + canalTag(p.canal) +
+      '<span class="cal-est ' + (conocido ? p.estado : "desconocido") + '">' + escHtml(conocido ? ESTADO_LABEL[p.estado] : "Desconocido") + "</span></div>" +
+      (sub ? '<div class="cal-ped-sub">' + sub + "</div>" : "") +
+      '<div class="cal-ped-items">' + resumenItems(p.items) + "</div>" +
+      '<div class="cal-ped-pie"><span class="cal-total">' + fmtMoney(p.subtotal) + '</span><span class="pago-chip ' + cobro[0] + '">' + escHtml(cobro[1]) + "</span>" +
+      '<button type="button" class="btn-soft" data-act="cal-ver" data-id="' + escAttr(p.id) + '" aria-label="Ver en Pedidos el pedido de ' + escAttr(p.cliente_nombre || "este cliente") + '">Ver en Pedidos</button></div></article>'
+    );
+  }
+  function renderDiaCalendario() {
+    const dia = calDiaAbierto;
+    if (!dia) return;
+    const { pend, hechos } = calPedidosDelDia(dia);
+    const firma = dia + "|" + calDatosFirma();
+    if (firma === calDlgFirma) return;
+    calDlgFirma = firma;
+    const nivel = calNivel(pend.length);
+    const largo = calFechaLarga(dia);
+    document.getElementById("cal-dlg-titulo").textContent = "Pedidos del " + largo;
+    document.getElementById("cal-dlg-sub").innerHTML =
+      escHtml(pend.length ? calSingPlu(pend.length, "pedido pendiente", "pedidos pendientes") : "Sin pedidos pendientes") +
+      '<span class="cal-dlg-chip ' + nivel + '">' + CAL_NIVEL_TXT[nivel] + "</span>" +
+      (hechos.length ? " · " + escHtml(calSingPlu(hechos.length, "ya listo o entregado", "ya listos o entregados") + " (no cuentan para el color)") : "");
+    let html = "";
+    if (pend.length) html += '<h3 class="cal-grupo-t">Para hacer (' + pend.length + ")</h3>" + pend.map((p) => calPedidoHtml(p, false)).join("");
+    if (hechos.length) html += '<h3 class="cal-grupo-t">Ya listos o entregados (' + hechos.length + ")</h3>" + hechos.map((p) => calPedidoHtml(p, true)).join("");
+    if (!pend.length && !hechos.length) html = '<p class="etq-vacio">No hay pedidos con plazo de entrega este día.</p>';
+    document.getElementById("cal-dlg-lista").innerHTML = html;
+  }
+  function abrirDiaCalendario(dia) {
+    calDiaAbierto = dia;
+    calDlgFirma = "";
+    renderDiaCalendario();
+    if (!elCalDlg.open) elCalDlg.showModal();
+    document.getElementById("cal-dlg-lista").parentElement.scrollTop = 0;
+  }
+
+  /* ---- Eventos ---- */
+  elCalToggle.addEventListener("click", () => {
+    const abrir = elCalBody.hidden;
+    elCalBody.hidden = !abrir;
+    elCalToggle.setAttribute("aria-expanded", abrir ? "true" : "false");
+    elCalToggle.textContent = abrir ? "Ocultar calendario" : "Ver calendario";
+    if (abrir) renderCalendario(true);
+  });
+  document.getElementById("cal-prev").addEventListener("click", () => { calMes = calMesMas(calMes || todayStr().slice(0, 7), -1); calFoco = ""; renderCalendario(true); });
+  document.getElementById("cal-next").addEventListener("click", () => { calMes = calMesMas(calMes || todayStr().slice(0, 7), 1); calFoco = ""; renderCalendario(true); });
+  document.getElementById("cal-hoy").addEventListener("click", () => { calMes = todayStr().slice(0, 7); calFoco = todayStr(); renderCalendario(true); });
+  elCalGrid.addEventListener("click", (e) => {
+    const b = e.target.closest(".cal-dia");
+    if (b) abrirDiaCalendario(b.dataset.dia);
+  });
+  // Teclado: flechas entre días (también pasa de un mes al otro), Inicio / Fin = primer / último día del mes.
+  function calIrADia(dia) {
+    if (dia.slice(0, 7) !== calMes) { calMes = dia.slice(0, 7); calFoco = dia; renderCalendario(true); }
+    else {
+      const ant = elCalGrid.querySelector('.cal-dia[tabindex="0"]');
+      if (ant) ant.tabIndex = -1;
+      calFoco = dia;
+    }
+    const b = elCalGrid.querySelector('.cal-dia[data-dia="' + dia + '"]');
+    if (b) { b.tabIndex = 0; b.focus(); }
+  }
+  elCalGrid.addEventListener("keydown", (e) => {
+    const b = e.target.closest(".cal-dia");
+    if (!b) return;
+    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    let destino = "";
+    if (delta) destino = addDays(b.dataset.dia, delta);
+    else if (e.key === "Home") destino = calMes + "-01";
+    else if (e.key === "End") destino = monthEndStr(calMes + "-01");
+    else return;
+    e.preventDefault();
+    calIrADia(destino);
+  });
+  document.getElementById("cal-dlg-cerrar").addEventListener("click", () => elCalDlg.close());
+  elCalDlg.addEventListener("click", (e) => { if (e.target === elCalDlg) elCalDlg.close(); }); // clic en el fondo oscuro
+  elCalDlg.addEventListener("close", () => {
+    const dia = calDiaAbierto;
+    calDiaAbierto = "";
+    // Si el navegador no pudo devolver el foco al día (por ejemplo, porque se volvió a dibujar), se lo devolvemos.
+    if (dia && (!document.activeElement || document.activeElement === document.body)) {
+      const b = elCalGrid.querySelector('.cal-dia[data-dia="' + dia + '"]');
+      if (b) b.focus();
+    }
+  });
+  document.getElementById("cal-dlg-lista").addEventListener("click", (e) => {
+    const b = e.target.closest('[data-act="cal-ver"]');
+    if (!b) return;
+    const p = pedidosCache.find((x) => String(x.id) === b.dataset.id);
+    elCalDlg.close();
+    irAPedidos(p ? p.estado : null, b.dataset.id);
+  });
 
   /* ============ VENTA MANUAL ============ */
   const elVentaBody = document.getElementById("venta-body");
