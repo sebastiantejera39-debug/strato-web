@@ -556,7 +556,12 @@
   .cal-n { font-weight: 600; font-size: 15px; min-width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; margin: -2px 0 0 -4px; font-variant-numeric: tabular-nums; }
   .cal-dia.hoy .cal-n { background: var(--accent); color: #FFFFFF; }
   .cal-mas { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; line-height: 1; }
+  .cal-pie { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 100%; }
+  .cal-hechos { font-size: 12px; font-weight: 600; white-space: nowrap; opacity: 0.9; }
+  .cal-hechos:empty { display: none; }
+  .cal-sw-tilde { font-size: 13px; line-height: 1; width: 14px; text-align: center; color: #1F5132; flex: none; }
   .cal-cant { font-size: 13px; min-height: 16px; }
+  .cal-cant:empty { min-height: 0; }
   .cal-cant b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cal-dia.pasado { opacity: 0.78; }
   .cal-dia { -webkit-tap-highlight-color: transparent; }
@@ -593,7 +598,9 @@
     .cal-dia { min-height: 60px; padding: 4px 3px 4px; align-items: center; }
     .cal-n { font-size: 12px; min-width: 18px; height: 18px; margin: 0; align-self: flex-start; }
     .cal-mas { top: 4px; right: 3px; width: 14px; height: 14px; font-size: 11px; border-width: 1px; }
-    .cal-cant { align-self: center; }
+    .cal-pie { align-self: center; align-items: center; }
+    .cal-hechos { font-size: 11px; }
+    .cal-hechos-txt { display: none; }
     .cal-cant-txt { display: none; }
     .cal-cant b { font-size: 17px; }
     .cal-cant { text-align: center; }
@@ -891,8 +898,9 @@
             <span role="listitem"><i class="cal-sw verde" aria-hidden="true"></i>0 a 3 pedidos</span>
             <span role="listitem"><i class="cal-sw amarillo" aria-hidden="true"></i>4 y 5 pedidos</span>
             <span role="listitem"><i class="cal-sw rojo" aria-hidden="true"></i>Más de 5 pedidos</span>
+            <span role="listitem"><b class="cal-sw-tilde" aria-hidden="true">&#10003;</b>Ya listos o entregados (se ven aparte, no cambian el color)</span>
           </div>
-          <p class="cal-nota">Cuenta los pedidos que todavía hay que hacer (nuevo, confirmado y en producción) según su plazo de entrega. Los que están listos, entregados o cancelados no suman. Tocá un día para ver sus pedidos.</p>
+          <p class="cal-nota">Cuenta los pedidos que todavía hay que hacer (nuevo, confirmado y en producción) según su plazo de entrega. Los que están listos, entregados o cancelados no suman: los listos y entregados se ven igual en su día con un ✓. Tocá un día para ver sus pedidos.</p>
           <div class="inline-msg" id="cal-aviso" role="status" hidden></div>
           <div class="cal-semana" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
           <div class="cal-grid" id="cal-grid" role="group" aria-label="Días del mes"></div>

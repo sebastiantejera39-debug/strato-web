@@ -2438,7 +2438,8 @@
       html +=
         '<button type="button" class="cal-dia ' + nivel + (dia === hoy ? " hoy" : "") + (dia < hoy ? " pasado" : "") + '" data-dia="' + dia + '" tabindex="' + (dia === foco ? "0" : "-1") + '" aria-label="' + escAttr(label) + '">' +
         '<span class="cal-n" aria-hidden="true">' + d + '</span><span class="cal-mas" aria-hidden="true">+</span>' +
-        '<span class="cal-cant" aria-hidden="true">' + (c.pend ? "<b>" + c.pend + '</b><span class="cal-cant-txt"> ' + (c.pend === 1 ? "pedido" : "pedidos") + "</span>" : "") + "</span></button>";
+        '<span class="cal-pie" aria-hidden="true"><span class="cal-hechos">' + (c.hechos ? "&#10003; " + c.hechos + '<span class="cal-hechos-txt"> ' + (c.hechos === 1 ? "hecho" : "hechos") + "</span>" : "") + "</span>" +
+        '<span class="cal-cant">' + (c.pend ? "<b>" + c.pend + '</b><span class="cal-cant-txt"> ' + (c.pend === 1 ? "pedido" : "pedidos") + "</span>" : "") + "</span></span></button>";
     }
     elCalGrid.innerHTML = html;
 
