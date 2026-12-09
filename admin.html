@@ -563,7 +563,7 @@
   .cal-dia:active { transform: scale(0.97); }
   @media (hover: hover) { .cal-dia:hover { box-shadow: 0 0 0 2px var(--accent); } .cal-dia:hover .cal-mas { background: var(--accent); border-color: var(--accent); color: #FFFFFF; } }
   .cal-resumen { font-size: 13px; margin-top: 14px; }
-  dialog.cal-dialog { width: min(660px, 96vw); }
+  dialog.cal-dialog { width: 80vw; height: 80vh; } /* alto fijo: así la ventana es grande siempre y la lista scrollea por dentro */
   .cal-dlg-chip { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; border: 1px solid; margin-left: 6px; vertical-align: 1px; }
   .cal-dlg-chip.verde { background: #D9EDE0; border-color: #8FC3A0; color: #1F5132; }
   .cal-dlg-chip.amarillo { background: #FBE8AE; border-color: #DDBB55; color: #6B4A00; }
@@ -598,6 +598,7 @@
     .cal-cant b { font-size: 17px; }
     .cal-cant { text-align: center; }
     .cal-mes { font-size: 16px; }
+    dialog.cal-dialog { width: 96vw; height: 88vh; }
     dialog.cal-dialog .etq-head, dialog.cal-dialog .etq-body { padding-left: 16px; padding-right: 16px; }
     .cal-est { margin-left: 0; }
     .cal-ped-pie .btn-soft { margin-left: 0; width: 100%; }
